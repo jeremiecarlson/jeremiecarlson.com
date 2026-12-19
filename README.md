@@ -42,11 +42,13 @@ Nothing is redrawn while the card is still.
 | To change | Edit |
 |---|---|
 | Name, tagline, links | `index.html`, both the card and the metadata in `<head>` |
+| Email address | Two places: the Email link in `index.html` and `EMAIL` in `public/jeremie-carlson.vcf` |
+| Saved contact (name, URL, note) | `public/jeremie-carlson.vcf`. Keep CRLF line endings |
 | Fonts | The imports and `font` rules in `src/style.css`, and the two font preloads in `index.html` |
 | Text colour | `--ink` in `src/style.css` |
 | Page and paper colours | `--ground` and `--paper` in `src/style.css`, **and** the matching `vec3(0.89, …)` and `vec3(0.965, …)` in `src/scene.ts`. The page colour is also `theme-color` in `index.html` |
 | Card size and position | `--w` on `.card`, and `padding-block` on `main`, in `src/style.css` |
-| Resting tilt | `REST` in `src/main.ts`, in radians |
+| Resting tilt | `REST` in `src/main.ts`, in radians. Front only: the back rests flat so the link underlines stay crisp |
 | Speed of the opening tilt | `POSE_SECONDS` in `src/main.ts` |
 | Card thickness | `THICKNESS` in `src/main.ts` |
 | How far it leans towards the mouse | `lean.x` and `lean.y` in `src/main.ts` |
@@ -56,7 +58,7 @@ Nothing is redrawn while the card is still.
 
 After a visible change to the front of the card, run `pnpm share-image` and commit the new `public/og.png`.
 
-If you add or change a link, update `sameAs` in the structured data too. A test checks that they match.
+If you add or change a link to a profile page, update `sameAs` in the structured data too. A test checks that it matches the `https://` links on the card. The Email and Save contact links are not profiles and stay out of `sameAs`.
 
 ## Accessibility
 
@@ -98,6 +100,13 @@ The domain is registered at GoDaddy, with these DNS records:
 | A | `@` | `185.199.110.153` |
 | A | `@` | `185.199.111.153` |
 | CNAME | `www` | `jeremiecarlson.github.io` |
+| MX | `@` | `mx01.mail.icloud.com` (priority 10) |
+| MX | `@` | `mx02.mail.icloud.com` (priority 10) |
+| TXT | `@` | `v=spf1 include:icloud.com ~all` |
+| TXT | `@` | `apple-domain=` followed by Apple's verification code |
+| CNAME | `sig1._domainkey` | `sig1.dkim.jeremiecarlson.com.at.icloudmailadmin.com` |
+
+Mail is hosted by iCloud+ Custom Email Domain. The MX, TXT and `sig1._domainkey` records are live, so don't remove them.
 
 The custom domain and HTTPS are set in the repo under Settings → Pages.
 
@@ -106,4 +115,4 @@ The custom domain and HTTPS are set in the repo under Settings → Pages.
 - [ ] Turn on **Enforce HTTPS** in Settings → Pages once GitHub issues the certificate
 - [ ] Try it with VoiceOver and on a real phone
 
-Ideas for later: tilt with the phone's gyroscope (iPhones need a tap and a permission prompt first), a "save to contacts" button, and an email address once the domain has mail again.
+Ideas for later: tilt with the phone's gyroscope (iPhones need a tap and a permission prompt first).

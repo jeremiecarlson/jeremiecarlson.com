@@ -60,8 +60,25 @@ test('search and share metadata is valid and its files exist', async ({ page, re
     expect(response.headers()['content-type']).toContain('image/')
   }
   const person = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!)
-  const links = await page.getByRole('link').evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href))
-  expect(person.sameAs).toEqual(links)
+  // sameAs is for profile pages only: not the mailto link or the contact file.
+  const profiles = await page.getByRole('link').evaluateAll((all) =>
+    all.map((link) => link.getAttribute('href')!).filter((href) => href.startsWith('https://')),
+  )
+  expect(profiles.length).toBeGreaterThan(0)
+  expect(person.sameAs).toEqual(profiles)
+})
+
+test('the email link and the saved contact agree', async ({ page, request }) => {
+  await page.goto('/')
+  const mailto = await page.getByRole('link', { name: 'Email' }).getAttribute('href')
+  expect(mailto).toBe('mailto:findme@jeremiecarlson.com')
+  const response = await request.get((await page.getByRole('link', { name: 'Save contact' }).getAttribute('href'))!)
+  expect(response.status()).toBe(200)
+  const body = await response.text()
+  expect(body).toMatch(/^BEGIN:VCARD\r\n/)
+  expect(body).toMatch(/\r\nEND:VCARD\r\n$/)
+  expect(body).not.toMatch(/[^\r]\n/)
+  expect(body).toContain(`EMAIL;TYPE=INTERNET:${mailto!.slice('mailto:'.length)}\r\n`)
 })
 
 const FLAT = /rotateX\(0rad\) rotateY\(0rad\)/
@@ -120,6 +137,34 @@ test('focusing a link turns the card to show it', async ({ page }) => {
     return document.elementFromPoint(x + width / 2, y + height / 2) === link
   })
   expect(onTop).toBe(true)
+})
+
+test('the back rests flat', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: 'Flip card' }).press('Enter')
+  await showing(page, 'back')
+  await settle(page)
+  const [pitch, yaw] = (await card(page).getAttribute('style'))!.match(/-?[\d.e-]+(?=rad)/g)!.map(Number)
+  expect(Math.abs(pitch)).toBeLessThan(0.002)
+  expect(Math.abs(Math.sin(yaw))).toBeLessThan(0.002)
+})
+
+test('each link is clickable evenly around its word', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page)
+  await page.getByRole('button', { name: 'Flip card' }).press('Enter')
+  await showing(page, 'back')
+  for (const link of await page.getByRole('link').all()) {
+    const [above, below, left, right] = await link.evaluate((a) => {
+      const range = document.createRange()
+      range.selectNodeContents(a)
+      const [box, word] = [a.getBoundingClientRect(), range.getBoundingClientRect()]
+      return [word.top - box.top, box.bottom - word.bottom, word.left - box.left, box.right - word.right]
+    })
+    expect(Math.abs(above - below)).toBeLessThan(2)
+    expect(Math.abs(left - right)).toBeLessThan(2)
+    expect(Math.min(above, below, left, right)).toBeGreaterThan(8)
+  }
 })
 
 test('the button, a tap and a swipe all flip the card, a nudge does not', async ({ page }) => {

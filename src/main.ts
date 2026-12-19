@@ -41,7 +41,8 @@ function spring(axis: typeof yaw, target: number, dt: number) {
   return Math.abs(target - axis.value) < 0.0004 && Math.abs(axis.velocity) < 0.0004
 }
 
-const ease = () => posed * posed * (3 - 2 * posed)
+// Only the front rests at a tilt. The back lies flat, because thin underlines look jagged at an angle.
+const tilt = () => (turns % 2 === 0 ? posed * posed * (3 - 2 * posed) : 0)
 
 function tick(now: number) {
   frame = 0
@@ -50,8 +51,8 @@ function tick(now: number) {
 
   const posing = scene !== undefined && posed < 1 && !reducedMotion.matches
   if (posing) posed = Math.min(1, posed + dt / POSE_SECONDS)
-  const yawTarget = turns * Math.PI + REST.yaw * ease() + lean.x
-  const pitchTarget = REST.pitch * ease() + lean.y
+  const yawTarget = turns * Math.PI + REST.yaw * tilt() + lean.x
+  const pitchTarget = REST.pitch * tilt() + lean.y
   let settled = true
   if (!drag?.moved) {
     if (reducedMotion.matches) {
@@ -138,7 +139,7 @@ function release(event: PointerEvent) {
     if (event.timeStamp - drag.time > 80) yaw.velocity = 0
     // Capped so a hard flick turns the card over once instead of spinning it back to the same side.
     const thrown = Math.max(-1.2, Math.min(1.2, yaw.velocity * 0.18))
-    turns = Math.round((yaw.value + thrown - REST.yaw * ease()) / Math.PI)
+    turns = Math.round((yaw.value + thrown - REST.yaw * tilt()) / Math.PI)
   }
   drag = undefined
   card.classList.remove('dragging')

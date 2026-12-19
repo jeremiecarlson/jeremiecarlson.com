@@ -69,19 +69,20 @@ a {
   justify-content: end;
 }
 
+/* The negative margins cancel the links' click area, so the words line up with the card's padding. */
 ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 1.5em;
+  margin: 0 -0.75rem -0.75rem;
   padding: 0;
   list-style: none;
 }
 
 a {
   display: flex;
-  align-items: end;
-  min-width: 2.75rem;
+  align-items: center;
   min-height: 2.75rem;
+  padding: 0 0.75rem;
   color: inherit;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.25em;
