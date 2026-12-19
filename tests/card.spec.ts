@@ -4,18 +4,21 @@ import { expect, test, type Page } from '@playwright/test'
 const card = (page: Page) => page.locator('.card')
 const showing = (page: Page, side: 'front' | 'back') => expect(card(page)).toHaveAttribute('data-side', side)
 
+// Still for several samples in a row: on a slow machine one frame can outlast a single sample.
 async function settle(page: Page) {
   let last: string | null = null
+  let still = 0
   await expect(async () => {
     const now = await card(page).getAttribute('style')
-    const still = now === last
+    still = now === last ? still + 1 : 0
     last = now
-    expect(still).toBe(true)
+    expect(still).toBeGreaterThanOrEqual(4)
   }).toPass({ intervals: [150] })
 }
 
 async function open(page: Page) {
-  await page.goto('/')
+  // The opening spin starts once the WebGL chunk arrives, so wait for that first.
+  await page.goto('/', { waitUntil: 'networkidle' })
   await expect(page.locator('html')).toHaveClass(/live/)
   await settle(page)
 }
@@ -30,6 +33,8 @@ async function dragBy(page: Page, dx: number) {
 }
 
 test('has no detectable WCAG A/AA violations on either side', async ({ page }) => {
+  // Scan a card at rest: mid-turn, every target is briefly foreshortened.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page)
   const scan = () =>
     new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
