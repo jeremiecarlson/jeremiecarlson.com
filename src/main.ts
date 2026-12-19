@@ -1,0 +1,192 @@
+import type { Scene } from './scene'
+
+const REST = { yaw: -0.24, pitch: 0.14 }
+const PERSPECTIVE = 6 // camera distance, in card long-sides
+const THICKNESS = 0.0055 // card thickness, in card long-sides
+const TAP_SLOP = 6 // px a pointer may wander and still count as a tap
+
+const main = document.querySelector('main')!
+const canvas = document.querySelector('canvas')!
+const card = document.querySelector<HTMLElement>('.card')!
+const back = document.querySelector<HTMLElement>('.back')!
+const button = document.querySelector('button')!
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+
+let scene: Scene | undefined
+let perspective = 0
+
+// `turns` counts half-rotations: even shows the front, odd shows the back.
+let turns = 0
+const yaw = { value: REST.yaw, velocity: 0 }
+const pitch = { value: REST.pitch, velocity: 0 }
+const lean = { x: 0, y: 0 }
+
+let drag: { id: number; x: number; y: number; startX: number; startY: number; time: number; moved: boolean } | undefined
+let suppressClick = false
+let frame = 0
+let lastTime = 0
+
+function draw() {
+  card.style.transform = `perspective(${perspective}px) rotateX(${pitch.value}rad) rotateY(${yaw.value}rad)`
+  card.dataset.side = Math.cos(yaw.value) > 0 ? 'front' : 'back'
+  scene?.render(yaw.value, pitch.value)
+}
+
+function spring(axis: typeof yaw, target: number, dt: number) {
+  axis.velocity += ((target - axis.value) * 70 - axis.velocity * 11) * dt
+  axis.value += axis.velocity * dt
+  return Math.abs(target - axis.value) < 0.0004 && Math.abs(axis.velocity) < 0.0004
+}
+
+function tick(now: number) {
+  frame = 0
+  const dt = Math.min((now - lastTime) / 1000, 1 / 30)
+  lastTime = now
+
+  const yawTarget = turns * Math.PI + REST.yaw + lean.x
+  const pitchTarget = REST.pitch + lean.y
+  let settled = true
+  if (!drag?.moved) {
+    if (reducedMotion.matches) {
+      yaw.value = yawTarget
+      pitch.value = pitchTarget
+      yaw.velocity = pitch.velocity = 0
+    } else {
+      const yawSettled = spring(yaw, yawTarget, dt)
+      settled = spring(pitch, pitchTarget, dt) && yawSettled
+    }
+  }
+  draw()
+  if (!settled) wake()
+}
+
+function wake() {
+  if (frame) return
+  // After an idle spell the previous timestamp is stale, so start from one normal frame ago.
+  if (performance.now() - lastTime > 100) lastTime = performance.now() - 16
+  frame = requestAnimationFrame(tick)
+}
+
+function flip() {
+  turns += 1
+  wake()
+}
+
+function layout() {
+  const { offsetWidth: width, offsetHeight: height } = card
+  const long = Math.max(width, height)
+  perspective = long * PERSPECTIVE
+  const thickness = long * THICKNESS
+  card.style.setProperty('--thickness', `${thickness}px`)
+  const rise = main.clientHeight / 2 - (card.offsetTop + height / 2)
+  scene?.resize({ viewWidth: main.clientWidth, viewHeight: main.clientHeight, rise, width, height, thickness, perspective })
+  draw()
+}
+
+button.addEventListener('click', flip)
+
+// Keyboard and screen reader users reach the links directly; the card turns to show what has focus.
+back.addEventListener('focusin', () => {
+  if (turns % 2 === 0) flip()
+})
+
+main.addEventListener('pointerdown', (event) => {
+  suppressClick = false
+  if (drag || event.button !== 0 || button.contains(event.target as Node)) return
+  const { pointerId: id, clientX: x, clientY: y, timeStamp: time } = event
+  drag = { id, x, y, startX: x, startY: y, time, moved: false }
+})
+
+main.addEventListener('pointermove', (event) => {
+  if (drag?.id === event.pointerId) {
+    if (!drag.moved) {
+      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < TAP_SLOP) return
+      drag.moved = true
+      main.setPointerCapture(event.pointerId)
+      card.classList.add('dragging')
+    }
+    const radiansPerPixel = Math.PI / (card.offsetWidth * 1.1)
+    const dx = (event.clientX - drag.x) * radiansPerPixel
+    const dt = Math.max((event.timeStamp - drag.time) / 1000, 0.001)
+    yaw.value += dx
+    yaw.velocity += (dx / dt - yaw.velocity) * 0.4
+    pitch.value = Math.max(-1.1, Math.min(1.1, pitch.value - (event.clientY - drag.y) * radiansPerPixel))
+    pitch.velocity = 0
+    drag.x = event.clientX
+    drag.y = event.clientY
+    drag.time = event.timeStamp
+    wake()
+  } else if (event.pointerType === 'mouse' && !reducedMotion.matches) {
+    lean.x = (event.clientX / innerWidth - 0.5) * 0.12
+    lean.y = (0.5 - event.clientY / innerHeight) * 0.1
+    wake()
+  }
+})
+
+function release(event: PointerEvent) {
+  if (drag?.id !== event.pointerId) return
+  if (drag.moved) {
+    suppressClick = true
+    // A pointer held still before release should not count as a throw.
+    if (event.timeStamp - drag.time > 80) yaw.velocity = 0
+    // Capped so a hard flick turns the card over once instead of spinning it back to the same side.
+    const thrown = Math.max(-1.2, Math.min(1.2, yaw.velocity * 0.18))
+    turns = Math.round((yaw.value + thrown - REST.yaw) / Math.PI)
+  }
+  drag = undefined
+  card.classList.remove('dragging')
+  wake()
+}
+main.addEventListener('pointerup', release)
+main.addEventListener('pointercancel', release)
+
+main.addEventListener(
+  'click',
+  (event) => {
+    if (suppressClick && event.detail > 0) {
+      suppressClick = false
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
+    const target = event.target as Element
+    if (target.closest('.card') && !target.closest('a')) flip()
+  },
+  true,
+)
+
+document.documentElement.addEventListener('pointerleave', () => {
+  lean.x = lean.y = 0
+  wake()
+})
+
+reducedMotion.addEventListener('change', () => {
+  lean.x = lean.y = 0
+  wake()
+})
+
+document.documentElement.classList.add('live')
+layout()
+new ResizeObserver(layout).observe(main)
+
+// The card already works as plain CSS 3D. WebGL adds the stock, the edge and the light.
+try {
+  const { createScene } = await import('./scene')
+  scene = createScene(canvas)
+  const root = document.documentElement.classList
+  canvas.addEventListener('webglcontextlost', () => root.remove('gl'))
+  canvas.addEventListener('webglcontextrestored', () => {
+    root.add('gl')
+    layout()
+  })
+  if (!reducedMotion.matches && turns === 0 && !drag) {
+    yaw.value = REST.yaw - 1.5
+    pitch.value = REST.pitch + 0.35
+  }
+  layout()
+  root.add('gl')
+  wake()
+} catch (error) {
+  scene = undefined
+  console.warn('WebGL unavailable, keeping the CSS card.', error)
+}

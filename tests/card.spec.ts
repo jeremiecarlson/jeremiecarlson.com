@@ -1,0 +1,157 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+
+const card = (page: Page) => page.locator('.card')
+const showing = (page: Page, side: 'front' | 'back') => expect(card(page)).toHaveAttribute('data-side', side)
+
+async function settle(page: Page) {
+  let last: string | null = null
+  await expect(async () => {
+    const now = await card(page).getAttribute('style')
+    const still = now === last
+    last = now
+    expect(still).toBe(true)
+  }).toPass({ intervals: [150] })
+}
+
+async function open(page: Page) {
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveClass(/live/)
+  await settle(page)
+}
+
+async function dragBy(page: Page, dx: number) {
+  const { width, height } = page.viewportSize()!
+  await page.mouse.move(width / 2, height / 2)
+  await page.mouse.down()
+  await page.mouse.move(width / 2 + dx, height / 2, { steps: 12 })
+  await page.mouse.up()
+  await settle(page)
+}
+
+test('has no detectable WCAG A/AA violations on either side', async ({ page }) => {
+  await open(page)
+  const scan = () =>
+    new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
+  expect((await scan()).violations).toEqual([])
+  await page.getByRole('button', { name: 'Flip card' }).click()
+  await showing(page, 'back')
+  await settle(page)
+  expect((await scan()).violations).toEqual([])
+})
+
+test('every link has a real destination', async ({ page }) => {
+  await page.goto('/')
+  for (const link of await page.getByRole('link').all()) {
+    expect(await link.getAttribute('href')).not.toContain('TODO')
+  }
+})
+
+test('search and share metadata is valid and its files exist', async ({ page, request }) => {
+  await page.goto('/')
+  const image = await page.locator('meta[property="og:image"]').getAttribute('content')
+  for (const path of [new URL(image!).pathname, '/favicon.svg', '/apple-touch-icon.png']) {
+    const response = await request.get(path)
+    expect(response.headers()['content-type']).toContain('image/')
+  }
+  const person = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!)
+  const links = await page.getByRole('link').evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href))
+  expect(person.sameAs).toEqual(links)
+})
+
+test('only the side facing you is drawn, at the same size in every browser', async ({ page }) => {
+  await open(page)
+  await expect(page.locator('.front')).toHaveCSS('opacity', '1')
+  await expect(page.locator('.back')).toHaveCSS('opacity', '0')
+  const share = await page.evaluate(() => {
+    const range = document.createRange()
+    range.selectNodeContents(document.querySelector('h1')!)
+    return range.getBoundingClientRect().width / document.querySelector('.card')!.getBoundingClientRect().width
+  })
+  expect(share).toBeGreaterThan(0.48)
+  expect(share).toBeLessThan(0.6)
+})
+
+test('focusing a link turns the card to show it', async ({ page }) => {
+  await open(page)
+  await showing(page, 'front')
+  await page.getByRole('link', { name: 'GitHub' }).focus()
+  await showing(page, 'back')
+  await settle(page)
+  // The link is really on top at its own position, not mirrored or covered.
+  const onTop = await page.getByRole('link', { name: 'GitHub' }).evaluate((link) => {
+    const { x, y, width, height } = link.getBoundingClientRect()
+    return document.elementFromPoint(x + width / 2, y + height / 2) === link
+  })
+  expect(onTop).toBe(true)
+})
+
+test('the button, a tap and a swipe all flip the card, a nudge does not', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: 'Flip card' }).press('Enter')
+  await showing(page, 'back')
+  await settle(page)
+  const { width, height } = page.viewportSize()!
+  await page.mouse.click(width / 2, height / 2)
+  await showing(page, 'front')
+  await settle(page)
+  await dragBy(page, 30)
+  await showing(page, 'front')
+  await dragBy(page, 400)
+  await showing(page, 'back')
+})
+
+test('reduced motion flips at once and ignores the cursor', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page)
+  const rest = await card(page).getAttribute('style')
+  await page.mouse.move(50, 50)
+  await page.waitForTimeout(100)
+  expect(await card(page).getAttribute('style')).toBe(rest)
+  await page.getByRole('button', { name: 'Flip card' }).press('Enter')
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  await showing(page, 'back')
+  const flipped = await card(page).getAttribute('style')
+  await page.waitForTimeout(100)
+  expect(await card(page).getAttribute('style')).toBe(flipped)
+})
+
+test('still works as a CSS card without WebGL', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null
+  })
+  await open(page)
+  await expect(page.locator('html')).not.toHaveClass(/gl/)
+  await page.getByRole('button', { name: 'Flip card' }).click()
+  await showing(page, 'back')
+})
+
+test('shows everything without JavaScript', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  const page = await context.newPage()
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Jeremie Carlson' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'LinkedIn' })).toBeVisible()
+  await context.close()
+})
+
+for (const [name, width, height, rootSize] of [
+  ['400% zoom', 320, 256, '100%'],
+  ['a small phone', 320, 568, '100%'],
+  ['doubled text size', 1280, 720, '200%'],
+  ['doubled text size on a phone', 390, 844, '200%'],
+] as const) {
+  test(`text fits the card at ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    await page.addStyleTag({ content: `html { font-size: ${rootSize} }` })
+    const overflow = await page.locator('.face').evaluateAll((faces) =>
+      faces.map((face) => [face.scrollWidth - face.clientWidth, face.scrollHeight - face.clientHeight]),
+    )
+    for (const [x, y] of overflow) {
+      expect(x).toBeLessThanOrEqual(1)
+      expect(y).toBeLessThanOrEqual(1)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}
