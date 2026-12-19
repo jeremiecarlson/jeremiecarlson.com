@@ -45,7 +45,8 @@ Nothing is redrawn while the card is still.
 | Email address | Two places: the Email link in `index.html` and `EMAIL` in `public/jeremie-carlson.vcf` |
 | Saved contact (name, URL, note) | `public/jeremie-carlson.vcf`. Keep CRLF line endings |
 | Fonts | The import, `@font-face` and `font` rules in `src/style.css`, and the two font preloads in `index.html`. The name is Source Serif 4, fixed at weight 350 and optical size 60 and cut down with fontTools. It is renamed Card Serif because the licence reserves "Source" for uncut copies |
-| Text colour | `--ink` in `src/style.css` |
+| Text colour | `--ink` in `src/style.css`. The name has its own, slightly lighter, in the `h1` rule |
+| Raised effect on the name | `text-shadow` on `h1` in `src/style.css`. How far its light moves is `shade` in `draw()` in `src/main.ts` |
 | Page and paper colours | `--ground` and `--paper` in `src/style.css`, **and** the matching `vec3(0.89, …)` and `vec3(0.965, …)` in `src/scene.ts`. The page colour is also `theme-color` in `index.html` |
 | Card size and position | `--w` on `.card`, and `padding-block` on `main`, in `src/style.css` |
 | Resting tilt | `REST` in `src/main.ts`, in radians. Front only: the back rests flat so the link underlines stay crisp |

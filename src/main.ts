@@ -31,6 +31,10 @@ let lastTime = 0
 
 function draw() {
   card.style.transform = `perspective(${perspective}px) rotateX(${pitch.value}rad) rotateY(${yaw.value}rad)`
+  // The pointer acts as the light on the name. The lean is exaggerated, being too small to see otherwise.
+  const shade = (base: number, angle: number) => String(Math.max(-1.5, Math.min(1.5, base + Math.sin(angle) * 10)))
+  card.style.setProperty('--shade-x', shade(0.5, REST.yaw * tilt() - yaw.value))
+  card.style.setProperty('--shade-y', shade(1, pitch.value - REST.pitch * tilt()))
   card.dataset.side = Math.cos(yaw.value) > 0 ? 'front' : 'back'
   scene?.render(yaw.value, pitch.value)
 }

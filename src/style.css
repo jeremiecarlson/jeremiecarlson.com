@@ -59,6 +59,12 @@ h1 {
   font: 400 max(1.5rem, calc(var(--w) * 0.11)) / 0.95 'Card Serif', serif;
   letter-spacing: -0.02em;
   text-wrap: balance;
+  /* Raised ink. main.ts moves the light by setting --shade-x and --shade-y. */
+  color: #232325;
+  text-shadow:
+    calc(var(--shade-x, 0.5) * -0.006em) calc(var(--shade-y, 1) * -0.007em) 0 #fff,
+    calc(var(--shade-x, 0.5) * 0.006em) calc(var(--shade-y, 1) * 0.008em) 0 rgb(0 0 0 / 0.18),
+    calc(var(--shade-x, 0.5) * 0.018em) calc(var(--shade-y, 1) * 0.022em) 0.03em rgb(0 0 0 / 0.12);
 }
 
 p,
