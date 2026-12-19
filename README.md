@@ -124,5 +124,4 @@ The custom domain and HTTPS are set in the repo under Settings → Pages.
 
 ## Still to do
 
-- [ ] Turn on **Enforce HTTPS** in Settings → Pages once GitHub issues the certificate
 - [ ] Try it with VoiceOver and on a real phone
