@@ -24,7 +24,7 @@ export interface Size {
 
 export interface Scene {
   resize(size: Size): void
-  render(yaw: number, pitch: number): void
+  render(yaw: number, pitch: number, slide: number): void
 }
 
 // Key light direction, pointing from the card up and to the left, towards the viewer.
@@ -268,16 +268,17 @@ export function createScene(canvas: HTMLCanvasElement): Scene {
       groundMaterial.uniforms.halfSize.value.set(width / 2, height / 2)
     },
 
-    render(yaw, pitch) {
+    render(yaw, pitch, slide) {
       // CSS has y pointing down, so rotation about x changes sign.
       card.rotation.set(-pitch, yaw, 0)
+      card.position.x = slide
       card.updateMatrixWorld()
       const { centre, axisX, axisY, hue } = groundMaterial.uniforms
-      cast(centre.value, axis.set(0, 0, 0), -ground.position.z)
-      cast(axisX.value, axis.set(size.width / 2, 0, 0).applyMatrix4(card.matrixWorld), 0)
-      cast(axisY.value, axis.set(0, size.height / 2, 0).applyMatrix4(card.matrixWorld), 0)
+      cast(centre.value, card.position, -ground.position.z)
+      cast(axisX.value, axis.set(size.width / 2, 0, 0).applyQuaternion(card.quaternion), 0)
+      cast(axisY.value, axis.set(0, size.height / 2, 0).applyQuaternion(card.quaternion), 0)
       // Same formula as the edge shader, for the lower edge seen straight on.
-      axis.set(0, -1, 0).applyMatrix4(card.matrixWorld)
+      axis.set(0, -1, 0).applyQuaternion(card.quaternion)
       hue.value = 2 * axis.z * (axis.x * 0.38 + axis.y * 0.3) + 0.06
       renderer.render(scene, camera)
     },

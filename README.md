@@ -52,6 +52,7 @@ Nothing is redrawn while the card is still.
 | Resting tilt | `REST` in `src/main.ts`, in radians. Front only: the back rests flat so the link underlines stay crisp |
 | Speed of the opening tilt | `POSE_SECONDS` in `src/main.ts` |
 | Card thickness | `THICKNESS` in `src/main.ts` |
+| How much spinning sends the card off screen | `SPIN_OFF` and `SPIN_MEMORY` in `src/main.ts`. `GONE` sets how long it is away |
 | How far it leans towards the mouse | `lean.x` and `lean.y` in `src/main.ts` |
 | Edge colours | `stops` in `dawn()` in `src/scene.ts` |
 | Colour in the shadow | The last number in the `penumbra * below * …` line in `src/scene.ts` |
@@ -68,7 +69,8 @@ This is a requirement, not a nice-to-have. The tests cover most of it, so keep t
 - Both faces stay readable by screen readers at all times. The far side is hidden with `opacity`, never `display` or `visibility`.
 - Focusing a link on the back turns the card over to show it.
 - Anything you can do by dragging also works with the "Flip card" button. It shows only an icon, so its name comes from `aria-label`.
-- With reduced motion on, the card stays flat, flips instantly and ignores the mouse.
+- With reduced motion on, the card stays flat, flips instantly, ignores the mouse and never spins off.
+- A card that spins off always comes back, showing the back if one of its links has focus.
 - Text fits at 400% zoom and at doubled text size.
 - On touch screens a swipe in any direction moves the card, and pinch zoom still works. The card is sized so the page fits any normal screen. Only when heavy zoom or large text makes it taller do vertical swipes scroll it instead (`layout()` in `src/main.ts`).
 

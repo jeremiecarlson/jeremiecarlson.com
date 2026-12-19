@@ -213,6 +213,32 @@ test('reduced motion flips at once and ignores the cursor', async ({ page }) => 
   expect(await card(page).getAttribute('style')).toBe(flipped)
 })
 
+// Far more flips than anyone could tap, all at once.
+const spinHard = (page: Page) =>
+  page.locator('button').evaluate((button: HTMLElement) => {
+    for (let i = 0; i < 100; i++) button.click()
+  })
+
+test('spinning hard sends the card off to the right, and it comes back', async ({ page }) => {
+  await open(page)
+  await spinHard(page)
+  await expect(card(page)).not.toBeInViewport()
+  await expect(card(page)).toHaveAttribute('style', /translateX\([1-9]\d{2}/)
+  // A link focused while it is away is facing you when it returns.
+  await page.getByRole('link', { name: 'GitHub' }).focus()
+  await expect(card(page)).toBeInViewport({ ratio: 1, timeout: 20_000 })
+  await showing(page, 'back')
+  await settle(page)
+})
+
+test('reduced motion never spins the card off', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page)
+  await spinHard(page)
+  await settle(page)
+  await expect(card(page)).toHaveAttribute('style', /translateX\(0px\)/)
+})
+
 test('still works as a CSS card without WebGL', async ({ page }) => {
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null

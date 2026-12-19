@@ -5,6 +5,9 @@ const POSE_SECONDS = 1.8 // how long the flat card takes to ease into REST
 const PERSPECTIVE = 6 // camera distance, in card long-sides
 const THICKNESS = 0.0055 // card thickness, in card long-sides
 const TAP_SLOP = 6 // px a pointer may wander and still count as a tap
+const SPIN_OFF = 3 * 2 * Math.PI // net spin one way that sends the card off the side of the screen
+const SPIN_MEMORY = 4 // seconds for old spin to fade, so only fast spinning adds up
+const GONE = { left: 0.7, returning: 2, back: 2.7 } // seconds: off screen, coming back, in place
 
 const main = document.querySelector('main')!
 const canvas = document.querySelector('canvas')!
@@ -23,6 +26,12 @@ const pitch = { value: 0, velocity: 0 }
 // 0 is flat, 1 is the resting tilt. It only advances once WebGL is drawing and motion is welcome.
 let posed = 0
 const lean = { x: 0, y: 0 }
+let gone = 0 // seconds since the card spun off, 0 while it is in place
+let exit = 1 // 1 leaves to the right, -1 to the left
+let slide = 0 // px right of its place
+let spin = 0
+let spunYaw = 0
+let spunAt = 0
 
 let drag: { id: number; x: number; y: number; startX: number; startY: number; time: number; moved: boolean } | undefined
 let suppressClick = false
@@ -30,13 +39,13 @@ let frame = 0
 let lastTime = 0
 
 function draw() {
-  card.style.transform = `perspective(${perspective}px) rotateX(${pitch.value}rad) rotateY(${yaw.value}rad)`
+  card.style.transform = `perspective(${perspective}px) translateX(${slide}px) rotateX(${pitch.value}rad) rotateY(${yaw.value}rad)`
   // The pointer acts as the light on the name. The lean is exaggerated, being too small to see otherwise.
   const shade = (base: number, angle: number) => String(Math.max(-1.5, Math.min(1.5, base + Math.sin(angle) * 10)))
   card.style.setProperty('--shade-x', shade(0.5, REST.yaw * tilt() - yaw.value))
   card.style.setProperty('--shade-y', shade(1, pitch.value - REST.pitch * tilt()))
   card.dataset.side = Math.cos(yaw.value) > 0 ? 'front' : 'back'
-  scene?.render(yaw.value, pitch.value)
+  scene?.render(yaw.value, pitch.value, slide)
 }
 
 function spring(axis: typeof yaw, target: number, dt: number) {
@@ -48,10 +57,49 @@ function spring(axis: typeof yaw, target: number, dt: number) {
 // Only the front rests at a tilt. The back lies flat, because thin underlines look jagged at an angle.
 const tilt = () => (turns % 2 === 0 ? posed * posed * (3 - 2 * posed) : 0)
 
+function spinOff() {
+  gone = 0.001
+  exit = Math.sign(spin) // the way it is already turning
+  spin = 0
+  lean.x = lean.y = 0
+  drag = undefined
+  card.classList.remove('dragging')
+}
+
+// Spins away off one side, then slides in flat from the other.
+function spinAway(dt: number) {
+  const was = gone
+  gone = reducedMotion.matches ? GONE.back : gone + dt
+  if (gone < GONE.returning) {
+    slide = exit * main.clientWidth * Math.min(1, gone / GONE.left) ** 2
+    yaw.value += exit * 20 * dt
+    return
+  }
+  if (was < GONE.returning) {
+    turns = 0
+    yaw.value = REST.yaw * tilt()
+    pitch.value = REST.pitch * tilt()
+    yaw.velocity = pitch.velocity = 0
+  }
+  const left = Math.max(0, (GONE.back - gone) / (GONE.back - GONE.returning))
+  slide = -exit * main.clientWidth * left ** 3
+  if (left > 0) return
+  gone = slide = 0
+  spunYaw = yaw.value
+  if (back.contains(document.activeElement)) flip()
+}
+
 function tick(now: number) {
   frame = 0
   const dt = Math.min((now - lastTime) / 1000, 1 / 30)
   lastTime = now
+
+  if (gone) {
+    spinAway(dt)
+    draw()
+    wake()
+    return
+  }
 
   const posing = scene !== undefined && posed < 1 && !reducedMotion.matches
   if (posing) posed = Math.min(1, posed + dt / POSE_SECONDS)
@@ -68,8 +116,13 @@ function tick(now: number) {
       settled = spring(pitch, pitchTarget, dt) && yawSettled
     }
   }
+  const fade = Math.exp((spunAt - now) / 1000 / SPIN_MEMORY)
+  spin = reducedMotion.matches ? 0 : spin * fade + yaw.value - spunYaw
+  spunYaw = yaw.value
+  spunAt = now
+  if (Math.abs(spin) > SPIN_OFF) spinOff()
   draw()
-  if (!settled || posing) wake()
+  if (!settled || posing || gone) wake()
 }
 
 function wake() {
@@ -80,6 +133,7 @@ function wake() {
 }
 
 function flip() {
+  if (gone) return
   turns += 1
   wake()
 }
@@ -107,7 +161,7 @@ back.addEventListener('focusin', () => {
 
 main.addEventListener('pointerdown', (event) => {
   suppressClick = false
-  if (drag || event.button !== 0 || button.contains(event.target as Node)) return
+  if (gone || drag || event.button !== 0 || button.contains(event.target as Node)) return
   const { pointerId: id, clientX: x, clientY: y, timeStamp: time } = event
   drag = { id, x, y, startX: x, startY: y, time, moved: false }
 })
