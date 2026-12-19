@@ -77,6 +77,7 @@ Automated checks don't replace trying it with VoiceOver and on a real phone.
 
 - **Faces are drawn at double size and scaled down** (`zoom: 2` in `src/style.css`). Without that, browsers render 3D text blurry.
 - **Don't use container units (`cqi`) or `backface-visibility` on the faces.** WebKit gets both wrong when combined with `zoom`.
+- **The background eases to the flat page colour at the top and bottom of the screen.** Phone browsers tint their bars with that colour, and any light or shadow there shows as a seam.
 - **The edge fades out when it is thinner than a pixel.** Otherwise it breaks into a dashed line.
 
 ## Publishing

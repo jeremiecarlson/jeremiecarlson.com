@@ -129,10 +129,12 @@ const cardFragment = /* glsl */ `
 
 const groundVertex = /* glsl */ `
   varying vec2 vPoint;
+  varying float vHeight;
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.0);
     vPoint = world.xy;
     gl_Position = projectionMatrix * viewMatrix * world;
+    vHeight = gl_Position.y / gl_Position.w; // -1 at the bottom of the screen, 1 at the top
   }
 `
 
@@ -144,6 +146,7 @@ const groundFragment = /* glsl */ `
   uniform float unit;
   uniform float hue;
   varying vec2 vPoint;
+  varying float vHeight;
   ${common}
 
   float cross2(vec2 a, vec2 b) { return a.x * b.y - a.y * b.x; }
@@ -154,7 +157,8 @@ const groundFragment = /* glsl */ `
 
   void main() {
     vec2 p = vPoint / unit;
-    vec3 color = vec3(0.89, 0.894, 0.894) + 0.035 * smoothstep(1.3, 0.0, length(p - vec2(-0.35, 0.4)));
+    vec3 page = vec3(0.89, 0.894, 0.894);
+    vec3 color = page + 0.035 * smoothstep(1.3, 0.0, length(p - vec2(-0.35, 0.4)));
 
     // The shadow is a parallelogram, so blurring its two slabs keeps it smooth with no creases.
     vec2 away = vPoint - centre;
@@ -172,6 +176,9 @@ const groundFragment = /* glsl */ `
     float penumbra = 4.0 * wide * (1.0 - wide);
     float below = smoothstep(0.25, -0.35, dot(away / unit, normalize(vec2(-0.35, 1.0))));
     color = mix(color, color * mix(vec3(1.0), dawn(dot(local, vec2(0.42, -0.55)) + hue), 0.5), penumbra * below * 0.08);
+
+    // Phone browsers paint their bars in the flat page colour, so end on exactly that where they meet.
+    color = mix(color, page, smoothstep(0.7, 1.0, abs(vHeight)));
 
     color += (hash(gl_FragCoord.xy) - 0.5) / 110.0;
     gl_FragColor = vec4(color, 1.0);
