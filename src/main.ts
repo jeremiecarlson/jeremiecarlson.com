@@ -27,6 +27,7 @@ const yaw = { value: 0, velocity: 0 }
 const pitch = { value: 0, velocity: 0 }
 // 0 is flat, 1 is the resting tilt. It only advances once WebGL is drawing and motion is welcome.
 let posed = 0
+let stopMotion: (() => void) | undefined // set while the phone's motion moves the card
 const lean = { x: 0, y: 0 }
 let gone = 0 // seconds since the card spun off, 0 while it is in place
 let exit = 1 // 1 leaves to the right, -1 to the left
@@ -41,7 +42,7 @@ let frame = 0
 let lastTime = 0
 
 function draw() {
-  card.style.transform = `perspective(${perspective}px) translateX(${slide}px) rotateX(${pitch.value}rad) rotateY(${yaw.value}rad)`
+  card.style.transform = `translateX(${slide}px) rotateX(${pitch.value}rad) rotateY(${yaw.value}rad)`
   // The pointer acts as the light on the name. The lean is exaggerated, being too small to see otherwise.
   const shade = (base: number, angle: number) => String(Math.max(-1.5, Math.min(1.5, base + Math.sin(angle) * 10)))
   card.style.setProperty('--shade-x', shade(0.5, REST.yaw * tilt() - yaw.value))
@@ -57,7 +58,8 @@ function spring(axis: typeof yaw, target: number, dt: number) {
 }
 
 // Only the front rests at a tilt. The back lies flat, because thin underlines look jagged at an angle.
-const tilt = () => (turns % 2 === 0 ? posed * posed * (3 - 2 * posed) : 0)
+// With the phone in charge there is none: a flat phone should show a flat card.
+const tilt = () => (turns % 2 === 0 && !stopMotion ? posed * posed * (3 - 2 * posed) : 0)
 
 function spinOff() {
   gone = 0.001
@@ -144,6 +146,9 @@ function layout() {
   const { offsetWidth: width, offsetHeight: height } = card
   const long = Math.max(width, height)
   perspective = long * PERSPECTIVE
+  // On the parent, not in the card's transform: WebKit draws the faces out of perspective with their outline otherwise.
+  main.style.perspective = `${perspective}px`
+  main.style.perspectiveOrigin = `${card.offsetLeft + width / 2}px ${card.offsetTop + height / 2}px`
   const thickness = long * THICKNESS
   card.style.setProperty('--thickness', `${thickness}px`)
   // Swipes move the card, not the page, unless zoom or large text has made the page taller than the screen.
@@ -157,7 +162,6 @@ function layout() {
 flipButton.addEventListener('click', flip)
 
 const phone = matchMedia('(pointer: coarse)').matches && 'DeviceMotionEvent' in window && 'DeviceOrientationEvent' in window
-let stopMotion: (() => void) | undefined
 
 function offerMotion() {
   motionButton.hidden = !phone || reducedMotion.matches
@@ -167,6 +171,9 @@ function setMotion(on: boolean) {
   stopMotion?.()
   stopMotion = on
     ? watchPhone((x, y) => {
+        // Small steps move the card itself, so it keeps up with the hand. A big jump still eases in.
+        if (Math.abs(x - lean.x) < 0.1) yaw.value += x - lean.x
+        if (Math.abs(y - lean.y) < 0.1) pitch.value += y - lean.y
         lean.x = x
         lean.y = y
         wake()
@@ -240,7 +247,7 @@ function release(event: PointerEvent) {
     if (event.timeStamp - drag.time > 80) yaw.velocity = 0
     // Capped so a hard flick turns the card over once instead of spinning it back to the same side.
     const thrown = Math.max(-1.2, Math.min(1.2, yaw.velocity * 0.18))
-    turns = Math.round((yaw.value + thrown - REST.yaw * tilt()) / Math.PI)
+    turns = Math.round((yaw.value + thrown - REST.yaw * tilt() - lean.x) / Math.PI)
   }
   drag = undefined
   card.classList.remove('dragging')
@@ -264,7 +271,9 @@ main.addEventListener(
   true,
 )
 
-document.documentElement.addEventListener('pointerleave', () => {
+document.documentElement.addEventListener('pointerleave', (event) => {
+  // A lifted finger "leaves" too, and must not drop the phone's tilt.
+  if (event.pointerType !== 'mouse') return
   lean.x = lean.y = 0
   wake()
 })

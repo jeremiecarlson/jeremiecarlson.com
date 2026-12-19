@@ -36,6 +36,8 @@ It loads in steps, and each one works without the next:
 2. **JavaScript:** one flat card that can be dragged and flipped.
 3. **WebGL:** the shadow and edge fade in, and the card eases into its resting tilt.
 
+With phone motion on, the card stays level with the ground instead of resting at its tilt: a flat phone shows a flat card, and it matches the phone degree for degree.
+
 Nothing is redrawn while the card is still.
 
 ## What to change
@@ -55,7 +57,7 @@ Nothing is redrawn while the card is still.
 | Card thickness | `THICKNESS` in `src/main.ts` |
 | How much spinning sends the card off screen | `SPIN_OFF` and `SPIN_MEMORY` in `src/main.ts`. `GONE` sets how long it is away |
 | How far it leans towards the mouse | `lean.x` and `lean.y` in `src/main.ts` |
-| Phone tilt and shake strength | The constants at the top of `src/motion.ts` |
+| Furthest a phone can tip the card, and shake strength | The constants at the top of `src/motion.ts` |
 | Edge colours | `stops` in `dawn()` in `src/scene.ts` |
 | Colour in the shadow | The last number in the `penumbra * below * …` line in `src/scene.ts` |
 | Darkness of the shadow | The number in `1.0 - shadow * …` in `src/scene.ts` |
@@ -82,6 +84,7 @@ Automated checks don't replace trying it with VoiceOver and on a real phone.
 ## Browser quirks worth knowing
 
 - **Phones only share motion data over HTTPS**, so `pnpm dev --host` over plain Wi-Fi can't try it. iPhones also ask permission, and only from a tap.
+- **Perspective is set on `<main>`, not with `perspective()` in the card's transform.** WebKit draws the text out of line with the card's outline at strong angles otherwise.
 - **Faces are drawn at double size and scaled down** (`zoom: 2` in `src/style.css`). Without that, browsers render 3D text blurry.
 - **Don't use container units (`cqi`) or `backface-visibility` on the faces.** WebKit gets both wrong when combined with `zoom`.
 - **The background eases to the flat page colour at the top and bottom of the screen.** Phone browsers tint their bars with that colour, and any light or shadow there shows as a seam.

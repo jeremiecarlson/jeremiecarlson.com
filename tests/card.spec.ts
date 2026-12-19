@@ -226,7 +226,7 @@ test('spinning hard sends the card off to the right, and it comes back', async (
   await expect(card(page)).toHaveAttribute('style', /translateX\([1-9]\d{2}/)
   // A link focused while it is away is facing you when it returns.
   await page.getByRole('link', { name: 'GitHub' }).focus()
-  await expect(card(page)).toBeInViewport({ ratio: 1, timeout: 20_000 })
+  await expect(card(page)).toBeInViewport({ ratio: 0.999, timeout: 20_000 }) // WebKit rounds just short of 1
   await showing(page, 'back')
   await settle(page)
 })
@@ -298,7 +298,14 @@ const sense = (page: Page, type: string, reading: object) =>
   page.evaluate(([type, reading]) => void dispatchEvent(Object.assign(new Event(type), reading)), [type, reading] as const)
 const jolt = (page: Page, x: number) => sense(page, 'devicemotion', { acceleration: { x, y: 0, z: 0 } })
 const motionButton = (page: Page) => page.getByRole('button', { name: 'Move the card with your phone' })
-const yawOf = async (page: Page) => Number((await card(page).getAttribute('style'))!.match(/rotateY\((.+?)rad/)![1])
+// Pitch and yaw, in radians.
+const pose = async (page: Page) =>
+  (await card(page).getAttribute('style'))!.match(/-?[\d.e-]+(?=rad)/g)!.map(Number)
+const tip = async (page: Page, beta: number, gamma: number) => {
+  await sense(page, 'deviceorientation', { beta, gamma })
+  await settle(page)
+  return pose(page)
+}
 
 test('there is no motion button on desktop', async ({ page }) => {
   await open(page)
@@ -315,12 +322,22 @@ test('once turned on, tipping the phone tilts the card and shaking flips it', as
 
   await motionButton(page).click()
   await expect(motionButton(page)).toHaveAttribute('aria-pressed', 'true')
-  await settle(page)
-  const rest = await yawOf(page)
-  await sense(page, 'deviceorientation', { beta: 45, gamma: 0 })
-  await sense(page, 'deviceorientation', { beta: 45, gamma: 30 })
-  await settle(page)
-  expect(rest - (await yawOf(page))).toBeGreaterThan(0.15)
+
+  // Flat phone, flat card. From there it matches the phone degree for degree, and stops short of edge-on.
+  for (const [beta, gamma, pitch, yaw] of [
+    [0, 0, 0, 0],
+    [0, 30, 0, -Math.PI / 6],
+    [90, 0, 1.1, 0],
+    [45, 0, Math.PI / 4, 0],
+  ]) {
+    const [atPitch, atYaw] = await tip(page, beta, gamma)
+    expect(atPitch).toBeCloseTo(pitch, 2)
+    expect(atYaw).toBeCloseTo(yaw, 2)
+  }
+  // A small movement is followed at once, with no spring to catch up.
+  await sense(page, 'deviceorientation', { beta: 49, gamma: 0 })
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  expect((await pose(page))[0]).toBeCloseTo((49 * Math.PI) / 180, 2)
 
   // One knock is not a shake.
   await jolt(page, 20)
@@ -335,7 +352,9 @@ test('once turned on, tipping the phone tilts the card and shaking flips it', as
   await motionButton(page).click()
   await expect(motionButton(page)).toHaveAttribute('aria-pressed', 'false')
   await settle(page)
-  expect(Math.abs(Math.sin(await yawOf(page)))).toBeLessThan(0.002)
+  const [pitch, yaw] = await pose(page)
+  expect(Math.abs(pitch)).toBeLessThan(0.002)
+  expect(Math.abs(Math.sin(yaw))).toBeLessThan(0.002)
 })
 
 test('the motion button says when access is denied', async ({ page }) => {
