@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "playwright test"
+    "test": "playwright test",
+    "share-image": "node scripts/share-image.mjs"
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "^5.3.1",

@@ -1,0 +1,109 @@
+# jeremiecarlson.com
+
+A personal site that is literally a business card. You can drag it, flip it and tilt it. The card is neutral, and the interest is in its edge, which catches coloured light as it turns.
+
+**Live:** https://jeremiecarlson.com
+
+## Run it
+
+You need Node (the version in `.nvmrc`), pnpm and Google Chrome.
+
+```sh
+pnpm install
+pnpm exec playwright install   # once, for the test browsers
+pnpm dev                       # add --host to open it from your phone on the same Wi-Fi
+```
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Local server with live reload |
+| `pnpm test` | Builds the site, then runs every test in Chromium, Firefox and WebKit |
+| `pnpm build` | Type-checks and builds into `dist/` |
+| `pnpm share-image` | Remakes the link preview image from the current card |
+
+## How it works
+
+The card is **real HTML with WebGL drawn behind it**, not text painted into a 3D scene. That is why the links, keyboard focus and screen readers just work.
+
+1. `index.html` holds all the content: a front face and a back face.
+2. `src/main.ts` owns the motion. Each frame it works out one yaw and one pitch, applies them to the HTML as a CSS 3D transform, and passes the same angles to WebGL.
+3. `src/scene.ts` draws the card body, coloured edge and shadow with Three.js. World units equal CSS pixels, so the two layers line up exactly.
+
+It loads in steps, and each one works without the next:
+
+1. **No JavaScript:** both faces show as plain stacked cards.
+2. **JavaScript:** one flat card that can be dragged and flipped.
+3. **WebGL:** the shadow and edge fade in, and the card eases into its resting tilt.
+
+Nothing is redrawn while the card is still.
+
+## What to change
+
+| To change | Edit |
+|---|---|
+| Name, tagline, links | `index.html`, both the card and the metadata in `<head>` |
+| Fonts | The imports and `font` rules in `src/style.css`, and the two font preloads in `index.html` |
+| Text colour | `--ink` in `src/style.css` |
+| Page and paper colours | `--ground` and `--paper` in `src/style.css`, **and** the matching `vec3(0.89, …)` and `vec3(0.965, …)` in `src/scene.ts`. The page colour is also `theme-color` in `index.html` |
+| Card size and position | `--w` on `.card`, and `padding-block` on `main`, in `src/style.css` |
+| Resting tilt | `REST` in `src/main.ts`, in radians |
+| Speed of the opening tilt | `POSE_SECONDS` in `src/main.ts` |
+| Card thickness | `THICKNESS` in `src/main.ts` |
+| How far it leans towards the mouse | `lean.x` and `lean.y` in `src/main.ts` |
+| Edge colours | `stops` in `dawn()` in `src/scene.ts` |
+| Colour in the shadow | The last number in the `penumbra * below * …` line in `src/scene.ts` |
+| Darkness of the shadow | The number in `1.0 - shadow * …` in `src/scene.ts` |
+
+After a visible change to the front of the card, run `pnpm share-image` and commit the new `public/og.png`.
+
+If you add or change a link, update `sameAs` in the structured data too. A test checks that they match.
+
+## Accessibility
+
+This is a requirement, not a nice-to-have. The tests cover most of it, so keep these true:
+
+- Both faces stay readable by screen readers at all times. The far side is hidden with `opacity`, never `display` or `visibility`.
+- Focusing a link on the back turns the card over to show it.
+- Anything you can do by dragging also works with the "Flip card" button.
+- With reduced motion on, the card stays flat, flips instantly and ignores the mouse.
+- Text fits at 400% zoom and at doubled text size.
+
+Automated checks don't replace trying it with VoiceOver and on a real phone.
+
+## Browser quirks worth knowing
+
+- **Faces are drawn at double size and scaled down** (`zoom: 2` in `src/style.css`). Without that, browsers render 3D text blurry.
+- **Don't use container units (`cqi`) or `backface-visibility` on the faces.** WebKit gets both wrong when combined with `zoom`.
+- **The edge fades out when it is thinner than a pixel.** Otherwise it breaks into a dashed line.
+
+## Publishing
+
+Every push to `main` runs `.github/workflows/deploy.yml`. If all the tests pass, GitHub Pages publishes the site, which takes about three minutes. If one fails, the live site stays as it was.
+
+```sh
+gh run list --limit 3            # did it publish?
+gh run view <id> --log-failed    # if not, why?
+```
+
+GitHub's test machine is slow and some of its browsers may have no WebGL, so tests should wait for a state instead of a fixed time.
+
+### Domain
+
+The domain is registered at GoDaddy, with these DNS records:
+
+| Type | Name | Value |
+|---|---|---|
+| A | `@` | `185.199.108.153` |
+| A | `@` | `185.199.109.153` |
+| A | `@` | `185.199.110.153` |
+| A | `@` | `185.199.111.153` |
+| CNAME | `www` | `jeremiecarlson.github.io` |
+
+The custom domain and HTTPS are set in the repo under Settings → Pages.
+
+## Still to do
+
+- [ ] Turn on **Enforce HTTPS** in Settings → Pages once GitHub issues the certificate
+- [ ] Try it with VoiceOver and on a real phone
+
+Ideas for later: tilt with the phone's gyroscope (iPhones need a tap and a permission prompt first), a "save to contacts" button, and an email address once the domain has mail again.
