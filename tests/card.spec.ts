@@ -182,6 +182,21 @@ test('the button, a tap and a swipe all flip the card, a nudge does not', async 
   await showing(page, 'back')
 })
 
+for (const [width, height] of [[390, 664], [320, 460], [740, 330], [568, 290], [1280, 720]]) {
+  test(`at ${width}x${height} the page fits, so swipes only move the card`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await open(page)
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0)
+    await expect(page.locator('main')).toHaveCSS('touch-action', 'pinch-zoom')
+  })
+}
+
+test('swipes scroll the page when zoom makes it taller than the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 256 })
+  await open(page)
+  await expect(page.locator('main')).toHaveCSS('touch-action', 'pan-y pinch-zoom')
+})
+
 test('reduced motion flips at once and ignores the cursor', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page)

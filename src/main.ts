@@ -86,6 +86,9 @@ function layout() {
   perspective = long * PERSPECTIVE
   const thickness = long * THICKNESS
   card.style.setProperty('--thickness', `${thickness}px`)
+  // Swipes move the card, not the page, unless zoom or large text has made the page taller than the screen.
+  const scrolls = main.clientHeight > parseFloat(getComputedStyle(main).minHeight) + 1
+  main.style.touchAction = scrolls ? 'pan-y pinch-zoom' : 'pinch-zoom'
   const rise = main.clientHeight / 2 - (card.offsetTop + height / 2)
   scene?.resize({ viewWidth: main.clientWidth, viewHeight: main.clientHeight, rise, width, height, thickness, perspective })
   draw()

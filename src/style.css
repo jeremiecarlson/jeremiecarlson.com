@@ -27,7 +27,7 @@ main {
   align-content: center;
   gap: 1.5rem;
   min-height: 100dvh;
-  padding-block: 4rem calc(4rem + 12dvh);
+  padding-block: min(4rem, 12dvh) calc(4rem + 12dvh);
   overflow: clip;
 }
 
@@ -37,7 +37,9 @@ button {
 }
 
 .card {
-  --w: min(84vw, 36rem, 108dvh);
+  /* The height left inside main's padding, so the page never scrolls until the text needs the room. */
+  --room: calc(76dvh - 4rem);
+  --w: min(84vw, 36rem, max(17rem, var(--room) * 1.75));
   width: var(--w);
 }
 
@@ -129,10 +131,6 @@ button:hover svg {
 
 /* Without JavaScript both faces simply stack. Everything below turns them into one card. */
 .live {
-  main {
-    touch-action: pan-y pinch-zoom;
-  }
-
   button {
     display: block;
   }
@@ -214,7 +212,7 @@ button:hover svg {
 
 @media (max-aspect-ratio: 3 / 4) {
   .card {
-    --w: min(70vw, 21rem, 36dvh);
+    --w: min(70vw, 21rem, 36dvh, var(--room) / 1.75);
   }
 
   .face,

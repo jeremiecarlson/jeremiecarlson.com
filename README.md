@@ -69,6 +69,7 @@ This is a requirement, not a nice-to-have. The tests cover most of it, so keep t
 - Anything you can do by dragging also works with the "Flip card" button. It shows only an icon, so its name comes from `aria-label`.
 - With reduced motion on, the card stays flat, flips instantly and ignores the mouse.
 - Text fits at 400% zoom and at doubled text size.
+- On touch screens a swipe in any direction moves the card, and pinch zoom still works. The card is sized so the page fits any normal screen. Only when heavy zoom or large text makes it taller do vertical swipes scroll it instead (`layout()` in `src/main.ts`).
 
 Automated checks don't replace trying it with VoiceOver and on a real phone.
 
