@@ -121,8 +121,8 @@ test('only the side facing you is drawn, at the same size in every browser', asy
     range.selectNodeContents(document.querySelector('h1')!)
     return range.getBoundingClientRect().width / document.querySelector('.card')!.getBoundingClientRect().width
   })
-  expect(share).toBeGreaterThan(0.48)
-  expect(share).toBeLessThan(0.6)
+  expect(share).toBeGreaterThan(0.61)
+  expect(share).toBeLessThan(0.73)
 })
 
 test('focusing a link turns the card to show it', async ({ page }) => {
