@@ -41,10 +41,10 @@ Nothing is redrawn while the card is still.
 
 | To change | Edit |
 |---|---|
-| Name, tagline, links | `index.html`, both the card and the metadata in `<head>` |
+| Name, tagline, links | `index.html`, both the card and the metadata in `<head>`. `src/card-serif.woff2` only has the letters in "Jeremie Carlson", so new letters in the name need a new cut |
 | Email address | Two places: the Email link in `index.html` and `EMAIL` in `public/jeremie-carlson.vcf` |
 | Saved contact (name, URL, note) | `public/jeremie-carlson.vcf`. Keep CRLF line endings |
-| Fonts | The imports and `font` rules in `src/style.css`, and the two font preloads in `index.html` |
+| Fonts | The import, `@font-face` and `font` rules in `src/style.css`, and the two font preloads in `index.html`. The name is Source Serif 4, fixed at weight 350 and optical size 60 and cut down with fontTools. It is renamed Card Serif because the licence reserves "Source" for uncut copies |
 | Text colour | `--ink` in `src/style.css` |
 | Page and paper colours | `--ground` and `--paper` in `src/style.css`, **and** the matching `vec3(0.89, …)` and `vec3(0.965, …)` in `src/scene.ts`. The page colour is also `theme-color` in `index.html` |
 | Card size and position | `--w` on `.card`, and `padding-block` on `main`, in `src/style.css` |
