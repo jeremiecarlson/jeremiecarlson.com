@@ -6,8 +6,9 @@ const RAD = Math.PI / 180
 
 const clamp = (angle: number) => Math.max(-MOST, Math.min(MOST, angle))
 
-/** Reports the yaw and pitch that keep a card level with the ground, and when the phone is shaken. Returns a stop function. */
+/** Reports how far the phone has turned from the way it was first held, and when it is shaken. Returns a stop function. */
 export function watchPhone(tilt: (x: number, y: number) => void, shake: () => void) {
+  let flat: { yaw: number; pitch: number; screen: number } | undefined
   let jolt = { x: 0, y: 0, z: 0, time: -Infinity }
   let shaken = -Infinity
 
@@ -18,10 +19,16 @@ export function watchPhone(tilt: (x: number, y: number) => void, shake: () => vo
     const [cos, sin] = [Math.cos(turned * RAD), Math.sin(turned * RAD)]
     const x = -Math.cos(beta * RAD) * Math.sin(gamma * RAD)
     const y = Math.sin(beta * RAD)
-    // One radian of card for each radian of phone, so a phone lying flat shows a flat card.
     const yaw = Math.asin(Math.max(-1, Math.min(1, x * cos - y * sin)))
     const pitch = Math.atan2(x * sin + y * cos, Math.cos(beta * RAD) * Math.cos(gamma * RAD))
-    tilt(clamp(yaw), clamp(pitch))
+    // The first reading, straight after the tap, counts as flat. Turning the screen takes it again.
+    if (flat?.screen !== turned) flat = { yaw, pitch, screen: turned }
+    // "Up" moves less for a left or right turn the further the phone is held from level, and backwards
+    // when the screen faces down, as it does for someone lying on their back. Make up for both.
+    const level = Math.cos(flat.pitch)
+    const facing = (level < 0 ? -1 : 1) * Math.max(0.5, Math.abs(level))
+    const tipped = pitch - flat.pitch
+    tilt(clamp((yaw - flat.yaw) / facing), clamp(Math.atan2(Math.sin(tipped), Math.cos(tipped))))
   }
 
   function move({ acceleration, timeStamp: time }: DeviceMotionEvent) {

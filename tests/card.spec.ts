@@ -323,7 +323,7 @@ test('once turned on, tipping the phone tilts the card and shaking flips it', as
   await motionButton(page).click()
   await expect(motionButton(page)).toHaveAttribute('aria-pressed', 'true')
 
-  // Flat phone, flat card. From there it matches the phone degree for degree, and stops short of edge-on.
+  // Turned on with the phone flat: from there it matches degree for degree, and stops short of edge-on.
   for (const [beta, gamma, pitch, yaw] of [
     [0, 0, 0, 0],
     [0, 30, 0, -Math.PI / 6],
@@ -356,6 +356,19 @@ test('once turned on, tipping the phone tilts the card and shaking flips it', as
   expect(Math.abs(pitch)).toBeLessThan(0.002)
   expect(Math.abs(Math.sin(yaw))).toBeLessThan(0.002)
 })
+
+for (const [posture, held] of [
+  ['upright-ish', 45],
+  ['overhead, lying down', 150],
+] as const) {
+  test(`however the phone is held when turned on counts as flat: ${posture}`, async ({ page }) => {
+    await openOnPhone(page)
+    await motionButton(page).click()
+    for (const angle of await tip(page, held, 0)) expect(angle).toBeCloseTo(0, 2)
+    expect((await tip(page, held + 20, 0))[0]).toBeCloseTo(0.35, 1)
+    expect((await tip(page, held, 20))[1]).toBeCloseTo(-0.35, 1)
+  })
+}
 
 test('the motion button says when access is denied', async ({ page }) => {
   await openOnPhone(page, 'denied')

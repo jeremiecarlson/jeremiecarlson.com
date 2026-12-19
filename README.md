@@ -36,7 +36,7 @@ It loads in steps, and each one works without the next:
 2. **JavaScript:** one flat card that can be dragged and flipped.
 3. **WebGL:** the shadow and edge fade in, and the card eases into its resting tilt.
 
-With phone motion on, the card stays level with the ground instead of resting at its tilt: a flat phone shows a flat card, and it matches the phone degree for degree.
+With phone motion on, the card drops its resting tilt. However the phone is held when the button is tapped counts as flat, and from there the card matches it degree for degree.
 
 Nothing is redrawn while the card is still.
 
