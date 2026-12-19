@@ -66,7 +66,7 @@ This is a requirement, not a nice-to-have. The tests cover most of it, so keep t
 
 - Both faces stay readable by screen readers at all times. The far side is hidden with `opacity`, never `display` or `visibility`.
 - Focusing a link on the back turns the card over to show it.
-- Anything you can do by dragging also works with the "Flip card" button.
+- Anything you can do by dragging also works with the "Flip card" button. It shows only an icon, so its name comes from `aria-label`.
 - With reduced motion on, the card stays flat, flips instantly and ignores the mouse.
 - Text fits at 400% zoom and at doubled text size.
 

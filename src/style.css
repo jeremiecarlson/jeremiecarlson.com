@@ -102,14 +102,18 @@ button {
   border: 0;
   background: none;
   color: inherit;
-  font: inherit;
-  font-size: 0.9375rem;
   cursor: pointer;
 }
 
-button:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
+svg {
+  display: block;
+  width: 2rem;
+  fill: currentColor;
+}
+
+button:hover svg {
+  stroke: currentColor;
+  stroke-width: 0.5;
 }
 
 :focus-visible {
