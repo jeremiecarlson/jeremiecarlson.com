@@ -1,6 +1,6 @@
 # jeremiecarlson.com
 
-A personal site that is literally a business card. You can drag it, flip it and tilt it. The card is neutral, and the interest is in its edge, which catches coloured light as it turns.
+A personal site that is literally a business card. You can drag it, flip it and tilt it, or tip and shake your phone. The card is neutral, and the interest is in its edge, which catches coloured light as it turns.
 
 **Live:** https://jeremiecarlson.com
 
@@ -27,7 +27,8 @@ The card is **real HTML with WebGL drawn behind it**, not text painted into a 3D
 
 1. `index.html` holds all the content: a front face and a back face.
 2. `src/main.ts` owns the motion. Each frame it works out one yaw and one pitch, applies them to the HTML as a CSS 3D transform, and passes the same angles to WebGL.
-3. `src/scene.ts` draws the card body, coloured edge and shadow with Three.js. World units equal CSS pixels, so the two layers line up exactly.
+3. `src/motion.ts` turns a phone's sensor readings into tilt and shake.
+4. `src/scene.ts` draws the card body, coloured edge and shadow with Three.js. World units equal CSS pixels, so the two layers line up exactly.
 
 It loads in steps, and each one works without the next:
 
@@ -54,6 +55,7 @@ Nothing is redrawn while the card is still.
 | Card thickness | `THICKNESS` in `src/main.ts` |
 | How much spinning sends the card off screen | `SPIN_OFF` and `SPIN_MEMORY` in `src/main.ts`. `GONE` sets how long it is away |
 | How far it leans towards the mouse | `lean.x` and `lean.y` in `src/main.ts` |
+| Phone tilt and shake strength | The constants at the top of `src/motion.ts` |
 | Edge colours | `stops` in `dawn()` in `src/scene.ts` |
 | Colour in the shadow | The last number in the `penumbra * below * …` line in `src/scene.ts` |
 | Darkness of the shadow | The number in `1.0 - shadow * …` in `src/scene.ts` |
@@ -71,6 +73,7 @@ This is a requirement, not a nice-to-have. The tests cover most of it, so keep t
 - Anything you can do by dragging also works with the "Flip card" button. It shows only an icon, so its name comes from `aria-label`.
 - With reduced motion on, the card stays flat, flips instantly, ignores the mouse and never spins off.
 - A card that spins off always comes back, showing the back if one of its links has focus.
+- Phone motion is off until its button is pressed, the same button turns it off, and the "Flip card" button does what a shake does. With reduced motion on, the motion button is not offered.
 - Text fits at 400% zoom and at doubled text size.
 - On touch screens a swipe in any direction moves the card, and pinch zoom still works. The card is sized so the page fits any normal screen. Only when heavy zoom or large text makes it taller do vertical swipes scroll it instead (`layout()` in `src/main.ts`).
 
@@ -78,6 +81,7 @@ Automated checks don't replace trying it with VoiceOver and on a real phone.
 
 ## Browser quirks worth knowing
 
+- **Phones only share motion data over HTTPS**, so `pnpm dev --host` over plain Wi-Fi can't try it. iPhones also ask permission, and only from a tap.
 - **Faces are drawn at double size and scaled down** (`zoom: 2` in `src/style.css`). Without that, browsers render 3D text blurry.
 - **Don't use container units (`cqi`) or `backface-visibility` on the faces.** WebKit gets both wrong when combined with `zoom`.
 - **The background eases to the flat page colour at the top and bottom of the screen.** Phone browsers tint their bars with that colour, and any light or shadow there shows as a seam.
@@ -119,5 +123,3 @@ The custom domain and HTTPS are set in the repo under Settings → Pages.
 
 - [ ] Turn on **Enforce HTTPS** in Settings → Pages once GitHub issues the certificate
 - [ ] Try it with VoiceOver and on a real phone
-
-Ideas for later: tilt with the phone's gyroscope (iPhones need a tap and a permission prompt first).

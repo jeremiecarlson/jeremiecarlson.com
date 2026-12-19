@@ -61,9 +61,17 @@
           </ul>
         </div>
       </div>
-      <button type="button" aria-label="Flip card" title="Flip card">
-        <svg viewBox="0 0 32 24" aria-hidden="true"><path d="M5.75 6C5.54 14.08 9.97 18.69 16 18.91C20.56 19.07 24.79 16.59 26.59 11.58L28.72 11.65 26 6 21.79 10.65 23.93 10.72C22.76 14.84 19.91 16.93 16 17.09C10.83 17.31 6.47 13.91 6.25 6Z" /></svg>
-      </button>
+      <div class="controls">
+        <button class="flip" type="button" aria-label="Flip card" title="Flip card">
+          <svg viewBox="0 0 32 24" aria-hidden="true"><path d="M5.75 6C5.54 14.08 9.97 18.69 16 18.91C20.56 19.07 24.79 16.59 26.59 11.58L28.72 11.65 26 6 21.79 10.65 23.93 10.72C22.76 14.84 19.91 16.93 16 17.09C10.83 17.31 6.47 13.91 6.25 6Z" /></svg>
+        </button>
+        <button class="motion" type="button" aria-label="Move the card with your phone" title="Move the card with your phone" aria-pressed="false" hidden>
+          <svg viewBox="0 0 32 24" aria-hidden="true">
+            <rect x="11.5" y="3.5" width="9" height="17" rx="2" transform="rotate(20 16 12)" />
+            <path class="waves" d="M7 7Q4 12 7 17M25 7Q28 12 25 17" />
+          </svg>
+        </button>
+      </div>
     </main>
   </body>
 </html>

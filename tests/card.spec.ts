@@ -215,7 +215,7 @@ test('reduced motion flips at once and ignores the cursor', async ({ page }) => 
 
 // Far more flips than anyone could tap, all at once.
 const spinHard = (page: Page) =>
-  page.locator('button').evaluate((button: HTMLElement) => {
+  page.getByRole('button', { name: 'Flip card' }).evaluate((button: HTMLElement) => {
     for (let i = 0; i < 100; i++) button.click()
   })
 
@@ -279,3 +279,76 @@ for (const [name, width, height, rootSize] of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   })
 }
+
+// Desktop browsers have no motion sensors, so stand in for a phone and send the readings by hand.
+async function openOnPhone(page: Page, permission = 'granted') {
+  await page.addInitScript((permission) => {
+    const real = window.matchMedia.bind(window)
+    window.matchMedia = (query) => real(query === '(pointer: coarse)' ? 'all' : query)
+    for (const name of ['DeviceMotionEvent', 'DeviceOrientationEvent']) {
+      const sensor = class extends Event {}
+      Object.assign(sensor, { requestPermission: async () => permission })
+      Object.defineProperty(window, name, { value: sensor, configurable: true })
+    }
+  }, permission)
+  await open(page)
+}
+
+const sense = (page: Page, type: string, reading: object) =>
+  page.evaluate(([type, reading]) => void dispatchEvent(Object.assign(new Event(type), reading)), [type, reading] as const)
+const jolt = (page: Page, x: number) => sense(page, 'devicemotion', { acceleration: { x, y: 0, z: 0 } })
+const motionButton = (page: Page) => page.getByRole('button', { name: 'Move the card with your phone' })
+const yawOf = async (page: Page) => Number((await card(page).getAttribute('style'))!.match(/rotateY\((.+?)rad/)![1])
+
+test('there is no motion button on desktop', async ({ page }) => {
+  await open(page)
+  await expect(page.locator('.motion')).toBeHidden()
+})
+
+test('once turned on, tipping the phone tilts the card and shaking flips it', async ({ page }) => {
+  await openOnPhone(page)
+  await expect(motionButton(page)).toHaveAttribute('aria-pressed', 'false')
+  await jolt(page, 20)
+  await jolt(page, -20)
+  await settle(page)
+  await showing(page, 'front')
+
+  await motionButton(page).click()
+  await expect(motionButton(page)).toHaveAttribute('aria-pressed', 'true')
+  await settle(page)
+  const rest = await yawOf(page)
+  await sense(page, 'deviceorientation', { beta: 45, gamma: 0 })
+  await sense(page, 'deviceorientation', { beta: 45, gamma: 30 })
+  await settle(page)
+  expect(rest - (await yawOf(page))).toBeGreaterThan(0.15)
+
+  // One knock is not a shake.
+  await jolt(page, 20)
+  await settle(page)
+  await showing(page, 'front')
+  // There and back, sent together so that a slow machine can't pull them apart.
+  await page.evaluate(() => {
+    for (const x of [20, -20]) dispatchEvent(Object.assign(new Event('devicemotion'), { acceleration: { x, y: 0, z: 0 } }))
+  })
+  await showing(page, 'back')
+
+  await motionButton(page).click()
+  await expect(motionButton(page)).toHaveAttribute('aria-pressed', 'false')
+  await settle(page)
+  expect(Math.abs(Math.sin(await yawOf(page)))).toBeLessThan(0.002)
+})
+
+test('the motion button says when access is denied', async ({ page }) => {
+  await openOnPhone(page, 'denied')
+  await motionButton(page).click()
+  await expect(page.getByRole('button', { name: 'Motion access was denied' })).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('the motion button passes WCAG checks, and reduced motion removes it', async ({ page }) => {
+  await openOnPhone(page)
+  await motionButton(page).click()
+  await settle(page)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(page.locator('.motion')).toBeHidden()
+})

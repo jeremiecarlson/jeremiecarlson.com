@@ -106,11 +106,14 @@ a:hover {
   text-decoration-thickness: 2px;
 }
 
-button {
+.controls {
   position: absolute;
-  bottom: 1.25rem;
-  left: 50%;
-  translate: -50%;
+  inset: auto 0 1.25rem;
+  display: flex;
+  justify-content: center;
+}
+
+button {
   min-height: 2.75rem;
   padding: 0 1rem;
   border: 0;
@@ -130,6 +133,27 @@ button:hover svg {
   stroke-width: 0.5;
 }
 
+/* The phone is drawn in outline, and gains motion lines while it is on. */
+.motion svg,
+.motion:hover svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+}
+
+.motion:hover svg {
+  stroke-width: 1.75;
+}
+
+.motion[aria-pressed='false'] .waves {
+  display: none;
+}
+
+.motion[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+
 :focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 4px;
@@ -143,7 +167,7 @@ button:hover svg {
 
 /* Without JavaScript both faces simply stack. Everything below turns them into one card. */
 .live {
-  button {
+  button:not([hidden]) {
     display: block;
   }
 
@@ -158,12 +182,12 @@ button:hover svg {
 
   /* main.ts sets data-side once the card is laid out. The short delay lets the fonts arrive unseen. */
   .card:not([data-side]),
-  .card:not([data-side]) ~ button {
+  .card:not([data-side]) ~ .controls {
     visibility: hidden;
   }
 
   .card[data-side],
-  .card[data-side] ~ button {
+  .card[data-side] ~ .controls {
     animation: appear 0.7s 0.2s ease-out backwards;
   }
 

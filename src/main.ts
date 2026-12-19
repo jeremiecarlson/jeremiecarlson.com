@@ -1,3 +1,4 @@
+import { watchPhone } from './motion'
 import type { Scene } from './scene'
 
 const REST = { yaw: -0.24, pitch: 0.14 }
@@ -13,7 +14,8 @@ const main = document.querySelector('main')!
 const canvas = document.querySelector('canvas')!
 const card = document.querySelector<HTMLElement>('.card')!
 const back = document.querySelector<HTMLElement>('.back')!
-const button = document.querySelector('button')!
+const flipButton = document.querySelector<HTMLButtonElement>('.flip')!
+const motionButton = document.querySelector<HTMLButtonElement>('.motion')!
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
 let scene: Scene | undefined
@@ -152,7 +154,45 @@ function layout() {
   draw()
 }
 
-button.addEventListener('click', flip)
+flipButton.addEventListener('click', flip)
+
+const phone = matchMedia('(pointer: coarse)').matches && 'DeviceMotionEvent' in window && 'DeviceOrientationEvent' in window
+let stopMotion: (() => void) | undefined
+
+function offerMotion() {
+  motionButton.hidden = !phone || reducedMotion.matches
+}
+
+function setMotion(on: boolean) {
+  stopMotion?.()
+  stopMotion = on
+    ? watchPhone((x, y) => {
+        lean.x = x
+        lean.y = y
+        wake()
+      }, flip)
+    : undefined
+  if (!on) lean.x = lean.y = 0
+  motionButton.setAttribute('aria-pressed', String(on))
+  wake()
+}
+
+// Off until asked for, so nothing moves or flips by accident.
+motionButton.addEventListener('click', async () => {
+  if (stopMotion) return setMotion(false)
+  // iPhones ask permission first, and only straight from a tap, so both requests start before any waiting.
+  const asks = [DeviceOrientationEvent, DeviceMotionEvent].map((sensor: any) => sensor.requestPermission?.() ?? 'granted')
+  const granted = await Promise.all(asks).then(
+    (answers) => answers.every((answer) => answer === 'granted'),
+    () => false,
+  )
+  if (granted) return setMotion(!reducedMotion.matches)
+  motionButton.setAttribute('aria-disabled', 'true')
+  motionButton.title = 'Motion access was denied'
+  motionButton.setAttribute('aria-label', motionButton.title)
+})
+
+offerMotion()
 
 // Keyboard and screen reader users reach the links directly; the card turns to show what has focus.
 back.addEventListener('focusin', () => {
@@ -161,7 +201,7 @@ back.addEventListener('focusin', () => {
 
 main.addEventListener('pointerdown', (event) => {
   suppressClick = false
-  if (gone || drag || event.button !== 0 || button.contains(event.target as Node)) return
+  if (gone || drag || event.button !== 0 || (event.target as Element).closest('button')) return
   const { pointerId: id, clientX: x, clientY: y, timeStamp: time } = event
   drag = { id, x, y, startX: x, startY: y, time, moved: false }
 })
@@ -230,6 +270,8 @@ document.documentElement.addEventListener('pointerleave', () => {
 })
 
 reducedMotion.addEventListener('change', () => {
+  offerMotion()
+  if (reducedMotion.matches) setMotion(false)
   lean.x = lean.y = 0
   wake()
 })
