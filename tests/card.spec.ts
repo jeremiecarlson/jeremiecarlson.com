@@ -17,7 +17,7 @@ async function settle(page: Page) {
 }
 
 async function open(page: Page) {
-  // The opening spin starts once the WebGL chunk arrives, so wait for that first.
+  // Wait for the WebGL chunk too, so the full card is what gets tested.
   await page.goto('/', { waitUntil: 'networkidle' })
   await expect(page.locator('html')).toHaveClass(/live/)
   await settle(page)
@@ -62,6 +62,32 @@ test('search and share metadata is valid and its files exist', async ({ page, re
   const person = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!)
   const links = await page.getByRole('link').evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href))
   expect(person.sameAs).toEqual(links)
+})
+
+const FLAT = /rotateX\(0rad\) rotateY\(0rad\)/
+
+test('the card starts flat and eases into its tilt', async ({ page }) => {
+  await page.addInitScript(() => {
+    const poses: string[] = ((window as any).poses = [])
+    new MutationObserver(() => {
+      const pose = document.querySelector<HTMLElement>('.card')?.style.transform
+      if (pose && pose !== poses.at(-1)) poses.push(pose)
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['style'] })
+  })
+  await open(page)
+  const poses: string[] = await page.evaluate(() => (window as any).poses)
+  expect(poses[0]).toMatch(FLAT)
+  expect(poses.at(-1)).not.toMatch(FLAT)
+  const yaws = poses.map((pose) => Number(pose.match(/rotateY\((.+?)rad/)![1]))
+  const steps = yaws.slice(1).map((yaw, i) => Math.abs(yaw - yaws[i]))
+  expect(Math.max(...steps)).toBeLessThan(0.03)
+})
+
+test('shows the plain page if the main script fails to load', async ({ page }) => {
+  await page.route('**/assets/*.js', (route) => route.abort())
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Jeremie Carlson' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'LinkedIn' })).toBeVisible()
 })
 
 test('only the side facing you is drawn, at the same size in every browser', async ({ page }) => {
@@ -110,6 +136,7 @@ test('reduced motion flips at once and ignores the cursor', async ({ page }) => 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page)
   const rest = await card(page).getAttribute('style')
+  expect(rest).toMatch(FLAT)
   await page.mouse.move(50, 50)
   await page.waitForTimeout(100)
   expect(await card(page).getAttribute('style')).toBe(rest)
@@ -127,6 +154,7 @@ test('still works as a CSS card without WebGL', async ({ page }) => {
   })
   await open(page)
   await expect(page.locator('html')).not.toHaveClass(/gl/)
+  await expect(card(page)).toHaveAttribute('style', FLAT)
   await page.getByRole('button', { name: 'Flip card' }).click()
   await showing(page, 'back')
 })

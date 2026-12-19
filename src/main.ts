@@ -1,6 +1,7 @@
 import type { Scene } from './scene'
 
 const REST = { yaw: -0.24, pitch: 0.14 }
+const POSE_SECONDS = 1.8 // how long the flat card takes to ease into REST
 const PERSPECTIVE = 6 // camera distance, in card long-sides
 const THICKNESS = 0.0055 // card thickness, in card long-sides
 const TAP_SLOP = 6 // px a pointer may wander and still count as a tap
@@ -17,8 +18,10 @@ let perspective = 0
 
 // `turns` counts half-rotations: even shows the front, odd shows the back.
 let turns = 0
-const yaw = { value: REST.yaw, velocity: 0 }
-const pitch = { value: REST.pitch, velocity: 0 }
+const yaw = { value: 0, velocity: 0 }
+const pitch = { value: 0, velocity: 0 }
+// 0 is flat, 1 is the resting tilt. It only advances once WebGL is drawing and motion is welcome.
+let posed = 0
 const lean = { x: 0, y: 0 }
 
 let drag: { id: number; x: number; y: number; startX: number; startY: number; time: number; moved: boolean } | undefined
@@ -38,13 +41,17 @@ function spring(axis: typeof yaw, target: number, dt: number) {
   return Math.abs(target - axis.value) < 0.0004 && Math.abs(axis.velocity) < 0.0004
 }
 
+const ease = () => posed * posed * (3 - 2 * posed)
+
 function tick(now: number) {
   frame = 0
   const dt = Math.min((now - lastTime) / 1000, 1 / 30)
   lastTime = now
 
-  const yawTarget = turns * Math.PI + REST.yaw + lean.x
-  const pitchTarget = REST.pitch + lean.y
+  const posing = scene !== undefined && posed < 1 && !reducedMotion.matches
+  if (posing) posed = Math.min(1, posed + dt / POSE_SECONDS)
+  const yawTarget = turns * Math.PI + REST.yaw * ease() + lean.x
+  const pitchTarget = REST.pitch * ease() + lean.y
   let settled = true
   if (!drag?.moved) {
     if (reducedMotion.matches) {
@@ -57,7 +64,7 @@ function tick(now: number) {
     }
   }
   draw()
-  if (!settled) wake()
+  if (!settled || posing) wake()
 }
 
 function wake() {
@@ -131,7 +138,7 @@ function release(event: PointerEvent) {
     if (event.timeStamp - drag.time > 80) yaw.velocity = 0
     // Capped so a hard flick turns the card over once instead of spinning it back to the same side.
     const thrown = Math.max(-1.2, Math.min(1.2, yaw.velocity * 0.18))
-    turns = Math.round((yaw.value + thrown - REST.yaw) / Math.PI)
+    turns = Math.round((yaw.value + thrown - REST.yaw * ease()) / Math.PI)
   }
   drag = undefined
   card.classList.remove('dragging')
@@ -165,7 +172,6 @@ reducedMotion.addEventListener('change', () => {
   wake()
 })
 
-document.documentElement.classList.add('live')
 layout()
 new ResizeObserver(layout).observe(main)
 
@@ -179,10 +185,6 @@ try {
     root.add('gl')
     layout()
   })
-  if (!reducedMotion.matches && turns === 0 && !drag) {
-    yaw.value = REST.yaw - 1.5
-    pitch.value = REST.pitch + 0.35
-  }
   layout()
   root.add('gl')
   wake()
