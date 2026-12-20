@@ -1,6 +1,6 @@
 # jeremiecarlson.com
 
-A personal site that is literally a business card. You can drag it, flip it and tilt it, or tip and shake your phone. The card is neutral, and the interest is in its edge, which catches coloured light as it turns.
+A personal site that is literally a business card. You can drag it, flip it and tilt it, or tip and shake your phone.
 
 **Live:** https://jeremiecarlson.com
 
@@ -23,7 +23,7 @@ pnpm dev                       # add --host to open it from your phone on the sa
 
 ## How it works
 
-The card is **real HTML with WebGL drawn behind it**, not text painted into a 3D scene. That is why the links, keyboard focus and screen readers just work.
+The card is **real HTML with WebGL drawn behind it** so the links, keyboard focus and screen readers just work.
 
 1. `index.html` holds all the content: a front face and a back face.
 2. `src/main.ts` owns the motion. Each frame it works out one yaw and one pitch, applies them to the HTML as a CSS 3D transform, and passes the same angles to WebGL.
@@ -68,8 +68,6 @@ If you add or change a link to a profile page, update `sameAs` in the structured
 
 ## Accessibility
 
-This is a requirement, not a nice-to-have. The tests cover most of it, so keep these true:
-
 - Both faces stay readable by screen readers at all times. The far side is hidden with `opacity`, never `display` or `visibility`.
 - Focusing a link on the back turns the card over to show it.
 - Anything you can do by dragging also works with the "Flip card" button. It shows only an icon, so its name comes from `aria-label`.
@@ -79,11 +77,8 @@ This is a requirement, not a nice-to-have. The tests cover most of it, so keep t
 - Text fits at 400% zoom and at doubled text size.
 - On touch screens a swipe in any direction moves the card, and pinch zoom still works. The card is sized so the page fits any normal screen. Only when heavy zoom or large text makes it taller do vertical swipes scroll it instead (`layout()` in `src/main.ts`).
 
-Automated checks don't replace trying it with VoiceOver and on a real phone.
-
 ## Browser quirks worth knowing
 
-- **Phones only share motion data over HTTPS**, so `pnpm dev --host` over plain Wi-Fi can't try it. iPhones also ask permission, and only from a tap.
 - **Perspective is set on `<main>`, not with `perspective()` in the card's transform.** WebKit draws the text out of line with the card's outline at strong angles otherwise.
 - **Faces are drawn at double size and scaled down** (`zoom: 2` in `src/style.css`). Without that, browsers render 3D text blurry.
 - **Don't use container units (`cqi`) or `backface-visibility` on the faces.** WebKit gets both wrong when combined with `zoom`.
@@ -100,28 +95,3 @@ gh run view <id> --log-failed    # if not, why?
 ```
 
 GitHub's test machine is slow and some of its browsers may have no WebGL, so tests should wait for a state instead of a fixed time.
-
-### Domain
-
-The domain is registered at GoDaddy, with these DNS records:
-
-| Type | Name | Value |
-|---|---|---|
-| A | `@` | `185.199.108.153` |
-| A | `@` | `185.199.109.153` |
-| A | `@` | `185.199.110.153` |
-| A | `@` | `185.199.111.153` |
-| CNAME | `www` | `jeremiecarlson.github.io` |
-| MX | `@` | `mx01.mail.icloud.com` (priority 10) |
-| MX | `@` | `mx02.mail.icloud.com` (priority 10) |
-| TXT | `@` | `v=spf1 include:icloud.com ~all` |
-| TXT | `@` | `apple-domain=` followed by Apple's verification code |
-| CNAME | `sig1._domainkey` | `sig1.dkim.jeremiecarlson.com.at.icloudmailadmin.com` |
-
-Mail is hosted by iCloud+ Custom Email Domain. The MX, TXT and `sig1._domainkey` records are live, so don't remove them.
-
-The custom domain and HTTPS are set in the repo under Settings → Pages.
-
-## Still to do
-
-- [ ] Try it with VoiceOver and on a real phone
